@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulateur TCF</title>
+    <style>
+        * { margin:0; padding:0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: linear-gradient(160deg, #0c0e14 0%, #10141c 30%, #221810 50%, #10141c 70%, #0c0e14 100%); min-height: 100vh; color: #fff; }
+        .container { max-width: 1000px; margin:0 auto; padding: 20px; }
+        header { text-align: center; padding: 40px 0 20px; }
+        header h1 { font-size: 2.5rem; background: linear-gradient(90deg, #00d4ff, #7c3aed, #ff6b6b); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 10px; }
+        header p { color: #a0a0b8; font-size: 1.1rem; }
+        .menu { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; margin: 40px 0; }
+        .menu-card { background: rgba(255,255,255,0.06); border-radius: 20px; padding: 30px; cursor: pointer; transition: all 0.3s; border: 2px solid transparent; backdrop-filter: blur(10px); }
+        .menu-card:hover { transform: translateY(-8px); border-color: #00d4ff; box-shadow: 0 20px 40px rgba(0,212,255,0.2); }
+        .menu-card h3 { font-size: 1.3rem; margin-bottom: 10px; display: flex; align-items: center; gap: 10px; }
+        .menu-card .emoji { font-size: 1.8rem; }
+        .menu-card p { color: #a0a0b8; margin-bottom: 15px; font-size: 0.95rem; }
+        .menu-card .meta { display: flex; gap: 10px; flex-wrap: wrap; }
+        .badge { background: rgba(124,58,237,0.3); padding: 5px 12px; border-radius: 20px; font-size: 0.8rem; color: #c4b5fd; }
+        .test-view { display: none; background: rgba(255,255,255,0.05); border-radius: 20px; padding: 30px; margin-top: 20px; }
+        .test-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; padding-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        .timer { background: linear-gradient(135deg, #7c3aed, #4f46e5); padding: 12px 25px; border-radius: 30px; font-weight: bold; font-size: 1.2rem; min-width: 100px; text-align: center; }
+        .timer.warning { background: linear-gradient(135deg, #f59e0b, #ef4444); }
+        .progress-container { margin-bottom: 30px; }
+        .progress-info { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 0.9rem; color: #a0a0b8; }
+        .progress-bar { height:8px; background: rgba(255,255,255,0.1); border-radius: 4px; overflow: hidden; }
+        .progress-fill { height: 100%; background: linear-gradient(90deg, #00d4ff, #7c3aed); border-radius: 4px; transition: width 0.4s ease; }
+        .question-box { background: rgba(255,255,255,0.04); border-radius: 15px; padding: 30px; margin-bottom: 25px; }
+        .niveau-badge { display: inline-block; padding: 5px 15px; border-radius: 20px; font-size: 0.85rem; font-weight: bold; margin-bottom: 15px; }
+        .niveau-A1 { background: #10b981; }
+        .niveau-A2 { background: #3b82f6; }
+        .niveau-B1 { background: #f59e0b; color: #000; }
+        .niveau-B2 { background: #f97316; }
+        .niveau-C1 { background: #8b5cf6; }
+        .niveau-C2 { background: #ec4899; }
+        .question-text { font-size: 1.15rem; line-height: 1.7; margin-bottom: 25px; padding: 15px; background: rgba(0,0,0,0.2); border-radius: 10px; border-left: 4px solid #7c3aed; }
+        .options { display: flex; flex-direction: column; gap: 12px; }
+        .option { background: rgba(255,255,255,0.06); padding: 18px 25px; border-radius: 12px; cursor: pointer; transition: all 0.2s; border: 2px solid transparent; display: flex; align-items: center; gap: 15px; }
+        .option:hover { background: rgba(255,255,255,0.1); }
+        .option.selected { border-color: #00d4ff; background: rgba(0,212,255,0.15); }
+        .option.correct { border-color: #10b981; background: rgba(16,185,129,0.2); }
+        .option.wrong { border-color: #ef4444; background: rgba(239,68,68,0.2); }
+        .option-letter { width: 35px; height: 35px; background: rgba(255,255,255,0.1); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; flex-shrink: 0; }
+        .nav-buttons { display: flex; justify-content: space-between; margin-top: 25px; gap: 15px; }
+        .btn { padding: 14px 30px; border-radius: 12px; border: none; cursor: pointer; font-size: 1rem; font-weight: 600; transition: all 0.2s; }
+        .btn:hover { transform: translateY(-2px); }
+        .btn-secondary { background: rgba(255,255,255,0.1); color: #fff; }
+        .btn-secondary:hover { background: rgba(255,255,255,0.2); }
+        .btn-primary { background: linear-gradient(135deg, #00d4ff, #7c3aed); color: #fff; }
+        .btn-primary:hover { box-shadow: 0 10px 25px rgba(0,212,255,0.3); }
+        .btn-success { background: linear-gradient(135deg, #10b981, #059669); color: #fff; }
+        .hidden { display: none !important; }
+        .results-view { display: none; }
+        .score-card { text-align: center; padding: 50px 30px; background: linear-gradient(145deg, rgba(124,58,237,0.2), rgba(0,212,255,0.1)); border-radius: 25px; margin-bottom: 30px; border: 1px solid rgba(124,58,237,0.3); }
+        .score-circle { width: 180px; height: 180px; border-radius: 50%; background: conic-gradient(#00d4ff var(--score-deg), rgba(255,255,255,0.1) 0deg); display: flex; align-items: center; justify-content: center; margin: 0 auto 25px; position: relative; }
+        .score-circle::before { content: ''; width: 150px; height: 150px; border-radius: 50%; background: #1a1a2e; position: absolute; }
+        .score-value { position: relative; font-size: 3rem; font-weight: bold; }
+        .score-level { font-size: 2.5rem; font-weight: bold; margin-bottom: 10px; }
+        .score-details { color: #a0a0b8; font-size: 1.1rem; }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin: 30px 0; }
+        .stat-card { background: rgba(255,255,255,0.05); padding: 25px; border-radius: 15px; text-align: center; }
+        .stat-card h4 { color: #a0a0b8; font-size: 0.9rem; margin-bottom: 10px; }
+        .stat-value { font-size: 2rem; font-weight: bold; color: #00d4ff; }
+        .answers-detail { margin-top: 30px; }
+        .answers-detail h3 { color: #00d4ff; margin-bottom: 20px; font-size: 1.3rem; }
+        .answer-item { display: flex; justify-content: space-between; align-items: center; padding: 15px 20px; background: rgba(255,255,255,0.04); border-radius: 10px; margin-bottom: 10px; }
+        .answer-status { padding: 6px 15px; border-radius: 20px; font-size: 0.85rem; font-weight: 600; }
+        .answer-status.correct { background: rgba(16,185,129,0.2); color: #10b981; }
+        .answer-status.wrong { background: rgba(239,68,68,0.2); color: #ef4444; }
+        .answer-status.skipped { background: rgba(255,255,255,0.1); color: #a0a0b8; }
+        .level-table { margin: 30px 0; background: rgba(255,255,255,0.05); border-radius: 15px; padding: 25px; }
+        .level-table h3 { color: #00d4ff; margin-bottom: 20px; }
+        .level-row { display: flex; justify-content: space-between; padding: 12px 15px; border-radius: 8px; margin-bottom: 8px; }
+        .level-row.current { background: rgba(0,212,255,0.15); border: 1px solid #00d4ff; }
+        .actions { display: flex; gap: 15px; justify-content: center; margin-top: 30px; flex-wrap: wrap; }
+        .welcome-info { background: rgba(255,255,255,0.05); border-radius: 15px; padding: 25px; margin: 20px 0; }
+        .welcome-info h3 { color: #00d4ff; margin-bottom: 15px; }
+        .welcome-info ul { list-style: none; }
+        .welcome-info li { padding: 8px 0; display: flex; align-items: center; gap: 10px; color: #a0a0b8; }
+        .welcome-info li::before { content: '\2713'; color: #10b981; font-weight: bold; }
+        .audio-player { background:rgba(0,212,255,0.1); padding:25px; border-radius:15px; margin-bottom:20px; border:1px solid rgba(0,212,255,0.2); }
+        .audio-player-header { display:flex; align-items:center; gap:12px; margin-bottom:15px; }
+        .audio-player-header span { color:#00d4ff; font-weight:bold; font-size:0.9rem; }
+        .audio-controls { display:flex; gap:10px; align-items:center; }
+        .audio-btn { padding:12px 20px; border-radius:10px; border:none; cursor:pointer; font-size:1rem; font-weight:600; display:flex; align-items:center; gap:8px; transition:all 0.2s; }
+        .audio-btn-play { background:linear-gradient(135deg, #00d4ff, #7c3aed); color:#fff; }
+        .audio-btn-play:hover { box-shadow:0 8px 20px rgba(0,212,255,0.3); transform:translateY(-2px); }
+        .audio-btn-stop { background:rgba(239,68,68,0.2); color:#ef4444; }
+        .audio-btn-stop:hover { background:rgba(239,68,68,0.3); }
+        .audio-btn-speed { background:rgba(255,255,255,0.1); color:#a0a0b8; font-size:0.85rem; padding:8px 14px; }
+        .audio-progress { margin-top:12px; height:6px; background:rgba(255,255,255,0.1); border-radius:3px; overflow:hidden; }
+        .audio-progress-bar { height:100%; background:linear-gradient(90deg, #00d4ff, #7c3aed); border-radius:3px; transition:width 0.3s; width:0%; }
+        .audio-status { color:#a0a0b8; font-size:0.8rem; margin-top:8px; }
+        .vocab-section { margin-top:20px; background:rgba(124,58,237,0.06); border-radius:12px; padding:20px; border:1px solid rgba(124,58,237,0.15); }
+        .vocab-title { color:#c4b5fd; font-weight:bold; font-size:0.9rem; margin-bottom:15px; display:flex; align-items:center; gap:8px; }
+        .vocab-word { cursor:pointer; text-decoration:underline; text-decoration-color:#00d4ff; text-decoration-style:wavy; text-underline-offset:3px; color:#e0e0ff; transition:color 0.2s; }
+        .vocab-word:hover { color:#00d4ff; }
+        .vocab-list { display:flex; flex-direction:column; gap:12px; }
+        .vocab-item { background:rgba(0,0,0,0.2); border-radius:10px; padding:14px 18px; border-left:3px solid #7c3aed; }
+        .vocab-french { font-weight:bold; color:#00d4ff; font-size:1rem; margin-bottom:4px; }
+        .vocab-def { color:#a0a0b8; font-size:0.9rem; line-height:1.5; }
+        .vocab-arabic { color:#f59e0b; font-size:1.05rem; margin-top:4px; font-family:'Segoe UI', Tahoma, sans-serif; direction:rtl; text-align:right; }
+        .correction-box { background:rgba(239,68,68,0.08); border-radius:10px; padding:14px; margin-top:10px; border-left:3px solid #ef4444; }
+        .correction-header { font-weight:bold; color:#ef4444; font-size:0.9rem; margin-bottom:10px; }
+        .correction-your { color:#a0a0b8; font-size:0.88rem; margin-bottom:6px; }
+        .correction-your span { color:#ef4444; font-weight:600; }
+        .correction-good { color:#e0e0ff; font-size:0.88rem; margin-bottom:8px; }
+        .correction-good span { color:#10b981; font-weight:600; }
+        .correction-explication { background:rgba(0,212,255,0.08); border-radius:8px; padding:12px; font-size:0.9rem; line-height:1.6; color:#c0c0e0; border:1px solid rgba(0,212,255,0.15); }
+        .correction-explication strong { color:#00d4ff; }
+        .answer-item.wrong { border-left:3px solid #ef4444; }
+        .ee-task-box { background: rgba(255,255,255,0.04); border-radius: 15px; padding: 25px; margin-bottom: 20px; border-left: 4px solid #f59e0b; }
+        .ee-task-title { font-size: 1.1rem; font-weight: bold; color: #f59e0b; margin-bottom: 15px; }
+        .ee-instructions { background: rgba(245,158,11,0.1); border-radius: 10px; padding: 15px; margin-bottom: 20px; line-height: 1.7; }
+        .ee-word-count { color: #a0a0b8; font-size: 0.9rem; margin-bottom: 10px; }
+        .ee-word-count span { color: #f59e0b; font-weight: bold; }
+        .ee-textarea { width: 100%; min-height: 200px; background: rgba(0,0,0,0.3); border: 2px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 15px; color: #fff; font-size: 1rem; font-family: 'Segoe UI', Tahoma, sans-serif; resize: vertical; line-height: 1.6; }
+        .ee-textarea:focus { outline: none; border-color: #f59e0b; }
+        .ee-model-btn { background: rgba(245,158,11,0.2); color: #f59e0b; padding:10px 20px; border: 1px solid rgba(245,158,11,0.3); border-radius: 8px; cursor: pointer; font-size: 0.9rem; margin-top: 15px; transition: all 0.2s; }
+        .ee-model-btn:hover { background: rgba(245,158,11,0.3); }
+        .ee-model-answer { background: rgba(16,185,129,0.08); border-radius: 10px; padding: 15px; margin-top: 15px; border-left: 3px solid #10b981; display: none; line-height: 1.7; }
+        .ee-model-answer.show { display: block; }
+        .ee-correction { background: rgba(0,212,255,0.08); border-radius: 10px; padding: 15px; margin-top: 15px; border-left: 3px solid #00d4ff; }
+        .ee-correction h4 { color: #00d4ff; margin-bottom: 10px; font-size: 0.95rem; }
+        .ee-tips { background: rgba(124,58,237,0.1); border-radius: 10px; padding: 15px; margin-top: 15px; border-left: 3px solid #7c3aed; }
+        .ee-tips h4 { color: #c4b5fd; margin-bottom: 10px; font-size: 0.95rem; }
+        .ee-tips ul { color: #a0a0b8; font-size: 0.9rem; line-height: 1.6; padding-left: 20px; }
+        @media (max-width: 768px) { header h1 { font-size: 1.8rem; } .menu { grid-template-columns: 1fr; } .test-header { flex-direction: column; gap: 15px; } .nav-buttons { flex-direction: column; } .btn { width: 100%; } .score-circle { width: 150px; height: 150px; } .score-circle::before { width: 120px; height: 120px; } }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Simulateur TCF</h1>
+            <p>Test de Connaissance du Francais</p>
+        </header>
+        <div id="menuView">
+            <div class="welcome-info">
+                <h3>Informations sur le TCF</h3>
+                <ul>
+                    <li>6 niveaux : A1 (debutant) a C2 (maitrise)</li>
+                    <li>Score : 100 a 699 points</li>
+                    <li>3 epreuves obligatoires + 2 facultatives</li>
+                    <li>Questions progressives du plus facile au plus difficile</li>
+                </ul>
+            </div>
+            <h2 style="margin: 30px 0 20px; color: #00d4ff;">Epreuves</h2>
+            <div class="menu">
+                <div class="menu-card" onclick="startTest('comprehension-orale')">
+                    <h3><span class="emoji">🎧</span> Comprehension Orale</h3>
+                    <p>Ecoutez les situations et repondez aux questions.</p>
+                    <div class="meta">
+                        <span class="badge">39 questions</span>
+                        <span class="badge">60 min</span>
+                        <span class="badge">A1-C2</span>
+                    </div>
+                </div>
+                <div class="menu-card" onclick="startTest('comprehension-ecrite')">
+                    <h3><span class="emoji">📖</span> Comprehension Ecrite</h3>
+                    <p>Lisez les textes et repondez aux questions.</p>
+                    <div class="meta">
+                        <span class="badge">39 questions</span>
+                        <span class="badge">60 min</span>
+                        <span class="badge">A1-C2</span>
+                    </div>
+                </div>
+                <div class="menu-card" onclick="startTest('maitrise-structures')">
+                    <h3><span class="emoji">🔤</span> Maitrise des Structures</h3>
+                    <p>Testez votre grammaire et vocabulaire.</p>
+                    <div class="meta">
+                        <span class="badge">29 questions</span>
+                        <span class="badge">15 min</span>
+                        <span class="badge">A1-C2</span>
+                    </div>
+                </div>
+                <div class="menu-card" onclick="startTest('expression-ecrite')">
+                    <h3><span class="emoji">✍️</span> Expression Ecrite</h3>
+                    <p>Rédigez vos textes pour les 3 tâches.</p>
+                    <div class="meta">
+                        <span class="badge">3 tâches</span>
+                        <span class="badge">60 min</span>
+                        <span class="badge">A1-C2</span>
+                    </div>
+                </div>
+            </div>
+            <h2 style="margin: 30px 0 20px; color: #7c3aed;">Test Complet</h2>
+            <div class="menu">
+                <div class="menu-card" onclick="startTest('complet')">
+                    <h3><span class="emoji">🏆</span> Simulation Complete TCF</h3>
+                    <p>Les 3 epreuves melangees.</p>
+                    <div class="meta">
+                        <span class="badge">107 questions</span>
+                        <span class="badge">135 min</span>
+                        <span class="badge">Tous niveaux</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div id="testView" class="test-view">
+            <div class="test-header">
+                <div>
+                    <h2 id="testTitle" style="color: #00d4ff;"></h2>
+                    <p id="testSubtitle" style="color: #a0a0b8; margin-top: 5px;"></p>
+                </div>
+                <div class="timer" id="timer">00:00</div>
+            </div>
+            <div class="progress-container">
+                <div class="progress-info">
+                    <span id="questionCounter">Question 1/39</span>
+                    <span id="niveauProgress"></span>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+                </div>
+            </div>
+            <div class="question-box" id="questionBox"></div>
+            <div class="nav-buttons">
+                <button class="btn btn-secondary" id="backBtn" onclick="confirmBack()">Menu</button>
+                <button class="btn btn-secondary" id="prevBtn" onclick="prevQuestion()">Precedent</button>
+                <button class="btn btn-secondary hidden" id="skipBtn" onclick="skipQuestion()">Passer</button>
+                <button class="btn btn-primary" id="nextBtn" onclick="nextQuestion()">Suivant</button>
+                <button class="btn btn-success hidden" id="finishBtn" onclick="confirmFinish()">Terminer</button>
+            </div>
+        </div>
+        <div id="resultsView" class="results-view">
+            <div class="score-card">
+                <div class="score-circle" id="scoreCircle">
+                    <div class="score-value" id="scoreValue">0</div>
+                </div>
+                <div class="score-level" id="scoreLevel">-</div>
+                <div class="score-details" id="scoreDetails"></div>
+            </div>
+            <div class="stats-grid" id="statsGrid"></div>
+            <div class="level-table" id="levelTable">
+                <h3>Echelle des niveaux TCF</h3>
+                <div id="levelRows"></div>
+            </div>
+            <div class="answers-detail">
+                <h3>Detail des reponses</h3>
+                <div id="answersList"></div>
+            </div>
+            <div class="actions">
+                <button class="btn btn-primary" onclick="restartTest()">Recommencer</button>
+                <button class="btn btn-secondary" onclick="backToMenu()">Menu Principal</button>
+            </div>
+        </div>
+    </div>
+    <script src="ee-data.js"></script>
+    <script>
+    const questionsDB = {
+        'comprehension-orale': [
+            { niveau: 'A1', vocal: "Femme : Excusez-moi, je suis desolee, je cherche la pharmacie. Vous savez ou c'est ?\nHomme : Oui, c'est juste en face de la boulangerie, tournez a droite puis continuez tout droit.\nFemme : Merci beaucoup !\nHomme : Je vous en prie.", question: "Ou se trouve la pharmacie ?", options: ["A cote de la gare", "En face de la boulangerie", "Pres du parc", "Derriere l'ecole"], correct: 1, explication: "La femme demande ou est la pharmacie et l'homme repond qu'elle est en face de la boulangerie." },
+            { niveau: 'A1', vocal: "Serveur : Bonjour monsieur, vous desirez ?\nClient : Bonjour, je voudrais un cafe creme et un croissant s'il vous plait.\nServeur : Tout de suite, ce sera 4 euros 50.", question: "Que commande l'homme ?", options: ["Un the et une brioche", "Un cafe et un croissant", "Un chocolat et des biscuits", "Un jus et un pain au chocolat"], correct: 1, explication: "L'homme dit clairement qu'il veut un cafe creme et un croissant." }
+        ],
+        'comprehension-ecrite': [
+            { niveau: 'A2', texte: "Cher client, nous vous informons que notre magasin sera <span class='vocab-word' data-word='exceptionnellement'>exceptionnellement</span> ferme le mardi 15 mai pour inventaire.", question: "Pourquoi le magasin est-il ferme ?", options: ["Pour des travaux", "Pour inventaire", "Pour maladie", "Pour les vacances"], correct: 1, vocabulaire: [ { mot: "exceptionnellement", def: "D'une maniere peu ordinaire", ar: "بشكل استثنائي" } ], explication: "Le magasin sera ferme pour inventaire."}
+        ],
+        'maitrise-structures': [
+            { niveau: 'A1', texte: "Je ___ francais.", options: ["suis", "es", "est", "sont"], correct: 0, explication: "Le verbe 'etre' a la 1ere personne du singulier : 'suis'." }
+        ]
+    };
+
+    const testConfig = {
+        'comprehension-orale': { titre: 'Comprehension Orale', emoji: '🎧', duree: 60 * 60, nbQuestions: 39 },
+        'comprehension-ecrite': { titre: 'Comprehension Ecrite', emoji: '📖', duree: 60 * 60, nbQuestions: 39 },
+        'maitrise-structures': { titre: 'Maitrise des Structures', emoji: '🔤', duree: 15 * 60, nbQuestions: 29 },
+        'expression-ecrite': { titre: 'Expression Ecrite', emoji: '✍️', duree: 60 * 60, nbQuestions: 15 },
+        'complet': { titre: 'Simulation Complete', emoji: '🏆', duree: 135 * 60, nbQuestions: 107 }
+    };
+
+    const niveauScores = [
+        { niveau: 'C2', min: 600, max: 699, label: 'Maitrise', color: '#ec4899' },
+        { niveau: 'C1', min: 500, max: 599, label: 'Autonome', color: '#8b5cf6' },
+        { niveau: 'B2', min: 400, max: 499, label: 'Avance', color: '#f97316' },
+        { niveau: 'B1', min: 300, max: 399, label: 'Seuil', color: '#f59e0b' },
+        { niveau: 'A2', min: 200, max: 299, label: 'Intermediaire', color: '#3b82f6' },
+        { niveau: 'A1', min: 100, max: 199, label: 'Decouverte', color: '#10b981' }
+    ];
+
+    let currentTest = null;
+    let questions = [];
+    let currentQuestion = 0;
+    let answers = [];
+    let timerInterval = null;
+    let timeLeft = 0;
+
+    let currentEE = { tache: 1, index: 0, reponses: { tache1: [], tache2: [], tache3: [] } };
+
+    function shuffle(arr) {
+        const a = [...arr];
+        for (let i = a.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+    }
+
+    function prepareQuestions(type) {
+        let pool = [];
+        if (type === 'complet') {
+            pool = [...questionsDB['comprehension-orale'].map(q => ({...q, categorie: 'Comprehension Orale'})), ...questionsDB['comprehension-ecrite'].map(q => ({...q, categorie: 'Comprehension Ecrite'})), ...questionsDB['maitrise-structures'].map(q => ({...q, categorie: 'Maitrise des Structures'}))];
+        } else {
+            pool = questionsDB[type].map(q => ({...q, categorie: testConfig[type].titre}));
+        }
+        return shuffle(pool);
+    }
+
+    function formatTime(seconds) {
+        const m = Math.floor(seconds / 60);
+        const s = seconds % 60;
+        return m.toString().padStart(2, '0') + ':' + s.toString().padStart(2, '0');
+    }
+
+    function getLevel(score) {
+        for (const n of niveauScores) { if (score >= n.min) return n; }
+        return { niveau: 'A1', min: 0, max: 99, label: 'Decouverte', color: '#10b981' };
+    }
+
+    function startTest(type) {
+        currentTest = type;
+        currentQuestion = 0;
+        if (type === 'expression-ecrite') {
+            currentEE = { tache: 1, index: 0, reponses: { tache1: new Array(questionsDB['expression-ecrite'].tache1.length).fill(''), tache2: new Array(questionsDB['expression-ecrite'].tache2.length).fill(''), tache3: new Array(questionsDB['expression-ecrite'].tache3.length).fill('') } };
+            document.getElementById('menuView').style.display = 'none';
+            document.getElementById('resultsView').style.display = 'none';
+            document.getElementById('testView').style.display = 'block';
+            const config = testConfig[type];
+            document.getElementById('testTitle').textContent = config.emoji + ' ' + config.titre;
+            document.getElementById('testSubtitle').textContent = '3 tâches - ' + Math.floor(config.duree / 60) + ' minutes';
+            timeLeft = config.duree;
+            updateTimer();
+            timerInterval = setInterval(() => { timeLeft--; updateTimer(); if (timeLeft <= 0) { finishTest(); } }, 1000);
+            showEEQuestion();
+            return;
+        }
+        questions = prepareQuestions(type);
+        answers = new Array(questions.length).fill(null);
+        document.getElementById('menuView').style.display = 'none';
+        document.getElementById('resultsView').style.display = 'none';
+        document.getElementById('testView').style.display = 'block';
+        const config = testConfig[type];
+        document.getElementById('testTitle').textContent = config.emoji + ' ' + config.titre;
+        document.getElementById('testSubtitle').textContent = questions.length + ' questions - ' + Math.floor(config.duree / 60) + ' minutes';
+        timeLeft = config.duree;
+        updateTimer();
+        timerInterval = setInterval(() => { timeLeft--; updateTimer(); if (timeLeft <= 0) { finishTest(); } }, 1000);
+        showQuestion();
+    }
+
+    function updateTimer() {
+        const el = document.getElementById('timer');
+        el.textContent = formatTime(timeLeft);
+        el.classList.toggle('warning', timeLeft <= 60);
+    }
+
+    function showQuestion() {
+        stopAudio();
+        const q = questions[currentQuestion];
+        const total = questions.length;
+        const progress = ((currentQuestion + 1) / total) * 100;
+        document.getElementById('progressFill').style.width = progress + '%';
+        document.getElementById('questionCounter').textContent = 'Question ' + (currentQuestion + 1) + '/' + total;
+        let html = '<span class="niveau-badge niveau-' + q.niveau + '">' + q.niveau + '</span>';
+        if (q.vocal) {
+            html += '<div class="audio-player">';
+            html += '<div class="audio-player-header"><span>🎧 COMPREHENSION ORALE</span></div>';
+            html += '<div class="audio-controls">';
+            html += '<button class="audio-btn audio-btn-play" id="playBtn" onclick="playAudio()"><span id="playIcon">▶</span> Ecouter</button>';
+            html += '<button class="audio-btn audio-btn-stop" onclick="stopAudio()">■ Stop</button>';
+            html += '<button class="audio-btn audio-btn-speed" id="speedBtn" onclick="toggleSpeed()"><span id="speedLabel">1x</span></button>';
+            html += '</div>';
+            html += '<div class="audio-progress"><div class="audio-progress-bar" id="audioProgress"></div></div>';
+            html += '<div class="audio-status" id="audioStatus">Cliquez pour ecouter l\'enregistrement</div>';
+            html += '<div style="background:rgba(0,0,0,0.2); padding:12px; border-radius:8px; margin-top:12px; font-style:italic; line-height:1.7; white-space:pre-line; font-size:0.9rem; max-height:150px; overflow-y:auto; display:none;" id="transcriptToggle">' + q.vocal + '</div>';
+            html += '<div style="text-align:right; margin-top:8px;"><a href="javascript:void(0)" style="color:#00d4ff; font-size:0.8rem; cursor:pointer;" onclick="toggleTranscript()">Afficher/Masquer la transcription</a></div>';
+            html += '</div>';
+        }
+        if (q.texte) { html += '<div style="background:rgba(124,58,237,0.1); padding:18px; border-radius:10px; margin-bottom:15px; border-left:3px solid #7c3aed; line-height:1.8; font-size:1.02rem;">📖 ' + q.texte + '</div>'; }
+        html += '<div class="question-text">' + q.question + '</div><div class="options">';
+        q.options.forEach((opt, i) => {
+            const sel = answers[currentQuestion] === i ? ' selected' : '';
+            html += '<div class="option' + sel + '" onclick="selectAnswer(' + i + ')"><div class="option-letter">' + String.fromCharCode(65 + i) + '</div><div>' + opt + '</div></div>';
+        });
+        html += '</div>';
+        if (q.vocabulaire && q.vocabulaire.length > 0) {
+            html += '<div class="vocab-section"><div class="vocab-title">📝 Vocabulaire essentiel</div><div class="vocab-list">';
+            q.vocabulaire.forEach(v => {
+                html += '<div class="vocab-item"><div class="vocab-french">' + v.mot + '</div><div class="vocab-def">' + v.def + '</div><div class="vocab-arabic">' + v.ar + '</div></div>';
+            });
+            html += '</div></div>';
+        }
+        document.getElementById('questionBox').innerHTML = html;
+        document.getElementById('prevBtn').classList.toggle('hidden', currentQuestion === 0);
+        document.getElementById('nextBtn').classList.toggle('hidden', currentQuestion === total - 1);
+        document.getElementById('skipBtn').classList.toggle('hidden', currentQuestion === total - 1);
+        document.getElementById('finishBtn').classList.toggle('hidden', currentQuestion < total - 1);
+    }
+
+    function showEEQuestion() {
+        const tache = currentEE.tache;
+        const tacheKey = 'tache' + tache;
+        const sujets = questionsDB['expression-ecrite'][tacheKey];
+        const idx = currentEE.index;
+        const q = sujets[idx];
+        const total = sujets.length;
+
+        document.getElementById('questionCounter').textContent = 'Tâche ' + tache + ' - Sujet ' + (idx + 1) + '/' + total;
+        document.getElementById('progressFill').style.width = (((idx + 1) / total) * 100) + '%';
+
+        let html = '<div class="ee-task-box">';
+        html += '<div class="ee-task-title">📝 Tâche ' + tache + ' : ' + q.titre + ' <span class="niveau-badge niveau-' + q.niveau + '">' + q.niveau + '</span></div>';
+        html += '<div class="ee-instructions"><strong>Consigne :</strong> ' + q.consigne + '</div>';
+        html += '<div class="ee-word-count">Nombre de mots attendu : <span>' + q.motsMin + ' à ' + q.motsMax + ' mots</span></div>';
+        html += '<textarea class="ee-textarea" id="eeTextarea" placeholder="Rédigez votre texte ici..." oninput="updateWordCount()">' + (currentEE.reponses[tacheKey][idx] || '') + '</textarea>';
+        html += '<div id="wordCountDisplay" style="color:#a0a0b8; font-size:0.9rem; margin-top:8px;">Mots : 0</div>';
+        html += '<button class="ee-model-btn" onclick="toggleModelAnswer()">💡 Voir le modèle de correction</button>';
+        html += '<div class="ee-model-answer" id="modelAnswer">';
+        html += '<div style="color:#10b981; font-weight:bold; margin-bottom:8px;">Modèle de correction (' + q.correctionMots + ' mots) :</div>';
+        html += '<div style="line-height:1.7;">' + q.correction.replace(/\n/g, '<br>') + '</div>';
+        html += '</div>';
+        html += '<div class="ee-tips"><h4>💡 Conseils :</h4><ul>';
+        q.conseils.forEach(c => { html += '<li>' + c + '</li>'; });
+        html += '</ul></div>';
+        html += '</div>';
+
+        document.getElementById('questionBox').innerHTML = html;
+        updateWordCount();
+
+        document.getElementById('prevBtn').classList.toggle('hidden', tache === 1 && idx === 0);
+        document.getElementById('nextBtn').classList.toggle('hidden', !(tache < 3 || idx < total - 1));
+        document.getElementById('skipBtn').classList.add('hidden');
+        document.getElementById('finishBtn').classList.toggle('hidden', !(tache === 3 && idx === total - 1));
+    }
+
+    function updateWordCount() {
+        const textarea = document.getElementById('eeTextarea');
+        if (!textarea) return;
+        const text = textarea.value.trim();
+        const words = text === '' ? 0 : text.split(/\s+/).length;
+        const display = document.getElementById('wordCountDisplay');
+        if (display) {
+            display.textContent = 'Mots : ' + words;
+            const q = getCurrentEEQuestion();
+            if (words < q.motsMin || words > q.motsMax) { display.style.color = '#ef4444'; }
+            else { display.style.color = '#10b981'; }
+        }
+        saveEEAnswer();
+    }
+
+    function saveEEAnswer() {
+        const textarea = document.getElementById('eeTextarea');
+        if (!textarea) return;
+        const tacheKey = 'tache' + currentEE.tache;
+        currentEE.reponses[tacheKey][currentEE.index] = textarea.value;
+    }
+
+    function getCurrentEEQuestion() {
+        const tacheKey = 'tache' + currentEE.tache;
+        return questionsDB['expression-ecrite'][tacheKey][currentEE.index];
+    }
+
+    function toggleModelAnswer() {
+        const el = document.getElementById('modelAnswer');
+        if (el) el.classList.toggle('show');
+    }
+
+    function nextQuestion() {
+        if (currentTest === 'expression-ecrite') {
+            saveEEAnswer();
+            const tacheKey = 'tache' + currentEE.tache;
+            const total = questionsDB['expression-ecrite'][tacheKey].length;
+            if (currentEE.index < total - 1) {
+                currentEE.index++;
+            } else if (currentEE.tache < 3) {
+                currentEE.tache++;
+                currentEE.index = 0;
+            }
+            showEEQuestion();
+            return;
+        }
+        if (currentQuestion < questions.length - 1) { currentQuestion++; showQuestion(); }
+    }
+
+    function prevQuestion() {
+        if (currentTest === 'expression-ecrite') {
+            saveEEAnswer();
+            if (currentEE.index > 0) {
+                currentEE.index--;
+            } else if (currentEE.tache > 1) {
+                currentEE.tache--;
+                const prevKey = 'tache' + currentEE.tache;
+                currentEE.index = questionsDB['expression-ecite'][prevKey].length - 1;
+            }
+            showEEQuestion();
+            return;
+        }
+        if (currentQuestion > 0) { currentQuestion--; showQuestion(); }
+    }
+
+    function selectAnswer(index) { answers[currentQuestion] = index; showQuestion(); }
+
+    function skipQuestion() { if (currentQuestion < questions.length - 1) { currentQuestion++; showQuestion(); } }
+
+    function confirmBack() { if (confirm('Quitter le test en cours ? Votre progression sera perdue.')) { stopAudio(); backToMenu(); } }
+
+    function confirmFinish() {
+        if (currentTest === 'expression-ecrite') {
+            saveEEAnswer();
+            const totalReponses = currentEE.reponses.tache1.filter(r => r.trim() !== '').length + currentEE.reponses.tache2.filter(r => r.trim() !== '').length + currentEE.reponses.tache3.filter(r => r.trim() !== '').length;
+            if (confirm('Vous avez rempli ' + totalReponses + ' sujet(s). Terminer ?')) { finishTest(); }
+            return;
+        }
+        const answered = answers.filter(a => a !== null).length;
+        if (confirm('Vous avez repondu a ' + answered + '/' + questions.length + ' questions. Terminer ?')) { finishTest(); }
+    }
+
+    function finishTest() {
+        clearInterval(timerInterval);
+        if (currentTest === 'expression-ecrite') {
+            saveEEAnswer();
+            document.getElementById('testView').style.display = 'none';
+            document.getElementById('resultsView').style.display = 'block';
+            showEEResults();
+            return;
+        }
+        document.getElementById('testView').style.display = 'none';
+        document.getElementById('resultsView').style.display = 'block';
+        let correct = 0, wrong = 0, skipped = 0;
+        let niveauStats = {};
+        questions.forEach((q, i) => {
+            if (!niveauStats[q.niveau]) niveauStats[q.niveau] = { total: 0, correct: 0 };
+            niveauStats[q.niveau].total++;
+            if (answers[i] === null) { skipped++; }
+            else if (answers[i] === q.correct) { correct++; niveauStats[q.niveau].correct++; }
+            else { wrong++; }
+        });
+        const score = Math.round(100 + (correct / questions.length) * 599);
+        const level = getLevel(score);
+        const pct = Math.round((correct / questions.length) * 100);
+        document.getElementById('scoreCircle').style.setProperty('--score-deg', (pct * 3.6) + 'deg');
+        document.getElementById('scoreValue').textContent = score;
+        document.getElementById('scoreLevel').textContent = level.niveau;
+        document.getElementById('scoreLevel').style.color = level.color;
+        document.getElementById('scoreDetails').textContent = level.label + ' - ' + correct + '/' + questions.length + ' correctes (' + pct + '%)';
+        document.getElementById('statsGrid').innerHTML = '<div class="stat-card"><h4>Correctes</h4><div class="stat-value" style="color:#10b981">' + correct + '</div></div><div class="stat-card"><h4>Incorrectes</h4><div class="stat-value" style="color:#ef4444">' + wrong + '</div></div><div class="stat-card"><h4>Passees</h4><div class="stat-value" style="color:#a0a0b8">' + skipped + '</div></div><div class="stat-card"><h4>Taux de reussite</h4><div class="stat-value">' + pct + '%</div></div>';
+        let levelHtml = '';
+        niveauScores.forEach(n => { const isCurrent = n.niveau === level.niveau; levelHtml += '<div class="level-row' + (isCurrent ? ' current' : '') + '" style="' + (isCurrent ? '' : 'opacity:0.5') + '"><span style="font-weight:bold; color:' + n.color + '">' + n.niveau + '</span><span>' + n.label + '</span><span>' + n.min + '-' + n.max + ' points</span></div>'; });
+        document.getElementById('levelRows').innerHTML = levelHtml;
+        let answersHtml = '';
+        questions.forEach((q, i) => {
+            let status, label;
+            if (answers[i] === null) { status = 'skipped'; label = 'Passe'; }
+            else if (answers[i] === q.correct) { status = 'correct'; label = 'Correct'; }
+            else { status = 'wrong'; label = 'Incorrect'; }
+            let correction = '';
+            if (status === 'wrong') {
+                correction += '<div class="correction-box"><div class="correction-header">Correction</div>';
+                correction += '<div class="correction-your"><span>Votre reponse :</span> ' + q.options[answers[i]] + '</div>';
+                correction += '<div class="correction-good"><span>Bonne reponse :</span> ' + q.options[q.correct] + '</div>';
+                if (q.explication) { correction += '<div class="correction-explication"><strong>Explication :</strong> ' + q.explication + '</div>'; }
+                correction += '</div>';
+            }
+            answersHtml += '<div class="answer-item ' + status + '"><div><span class="niveau-badge niveau-' + q.niveau + '" style="font-size:0.75rem; padding:3px 10px; margin-right:8px;">' + q.niveau + '</span><span style="color:#a0a0b8; font-size:0.85rem;">Q' + (i + 1) + ': ' + q.question.substring(0, 60) + (q.question.length > 60 ? '...' : '') + '</span>' + correction + '</div><span class="answer-status ' + status + '">' + label + '</span></div>';
+        });
+        document.getElementById('answersList').innerHTML = answersHtml;
+    }
+
+    function showEEResults() {
+        let html = '<div style="text-align:center; padding:30px;">';
+        html += '<h2 style="color:#f59e0b; margin-bottom:20px;">📝 Résultats - Expression Écrite</h2>';
+        html += '<p style="color:#a0a0b8; margin-bottom:30px;">Voici vos réponses pour les 3 tâches</p>';
+
+        ['tache1', 'tache2', 'tache3'].forEach(tacheKey => {
+            const tacheNum = tacheKey.replace('tache', '');
+            const sujets = questionsDB['expression-ecrite'][tacheKey];
+            const colors = { '1': '#3b82f6', '2': '#f59e0b', '3': '#8b5cf6' };
+            html += '<div style="background:rgba(255,255,255,0.05); border-radius:15px; padding:25px; margin-bottom:25px; border-left:4px solid ' + colors[tacheNum] + ';">';
+            html += '<h3 style="color:#f59e0b; margin-bottom:15px;">Tâche ' + tacheNum + '</h3>';
+
+            sujets.forEach((q, idx) => {
+                const reponse = currentEE.reponses[tacheKey][idx] || '';
+                const mots = reponse.trim() === '' ? 0 : reponse.trim().split(/\s+/).length;
+                const motsOk = mots >= q.motsMin && mots <= q.motsMax;
+
+                html += '<div style="background:rgba(0,0,0,0.2); border-radius:10px; padding:20px; margin-bottom:15px;">';
+                html += '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">';
+                html += '<div style="color:#f59e0b; font-weight:bold;">' + q.titre + ' <span class="niveau-badge niveau-' + q.niveau + '">' + q.niveau + '</span></div>';
+                html += '<div style="color:' + (motsOk ? '#10b981' : '#ef4444') + '; font-size:0.9rem;">' + mots + ' mots ' + (motsOk ? '✓' : '(attendu: ' + q.motsMin + '-' + q.motsMax + ')') + '</div>';
+                html += '</div>';
+                html += '<div style="color:#a0a0b8; font-size:0.9rem; margin-bottom:10px;">' + q.consigne + '</div>';
+                html += '<div style="background:rgba(255,255,255,0.05); border-radius:8px; padding:15px; line-height:1.7; font-size:0.95rem;">' + (reponse || '<span style="color:#666;">Aucune réponse</span>') + '</div>';
+                html += '<div style="margin-top:15px; padding:15px; background:rgba(16,185,129,0.08); border-radius:8px; border-left:3px solid #10b981;">';
+                html += '<div style="color:#10b981; font-weight:bold; margin-bottom:8px;">Modèle de correction (' + q.correctionMots + ' mots) :</div>';
+                html += '<div style="line-height:1.7;">' + q.correction.replace(/\n/g, '<br>') + '</div>';
+                html += '</div>';
+                html += '</div>';
+            });
+            html += '</div>';
+        });
+
+        html += '</div>';
+        document.getElementById('answersList').innerHTML = html;
+    }
+
+    function restartTest() { stopAudio(); if (currentTest === 'expression-ecrite') { startTest('expression-ecrite'); } else { startTest(currentTest); } }
+    function backToMenu() { stopAudio(); clearInterval(timerInterval); document.getElementById('testView').style.display = 'none'; document.getElementById('resultsView').style.display = 'none'; document.getElementById('menuView').style.display = 'block'; }
+
+    let audioPlaying = false;
+    let audioSpeed = 1;
+    const speeds = [0.7, 1, 1.3];
+
+    function playAudio() {
+        const q = questions[currentQuestion];
+        if (!q.vocal) return;
+        window.speechSynthesis.cancel();
+        const text = q.vocal.replace(/\[.*?\]/g, '').replace(/.*?:/g, '').replace(/Temoignage scientifique/g, '');
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'fr-FR';
+        utterance.rate = audioSpeed;
+        utterance.pitch = 1;
+        const voices = window.speechSynthesis.getVoices();
+        const frVoice = voices.find(v => v.lang.startsWith('fr'));
+        if (frVoice) utterance.voice = frVoice;
+        utterance.onstart = () => { audioPlaying = true; document.getElementById('playIcon').textContent = '⏸'; document.getElementById('audioStatus').textContent = 'En cours de lecture...'; animateProgress(); };
+        utterance.onend = () => { audioPlaying = false; document.getElementById('playIcon').textContent = '▶'; document.getElementById('audioStatus').textContent = 'Lecture terminee'; document.getElementById('audioProgress').style.width = '100%'; };
+        window.speechSynthesis.speak(utterance);
+    }
+
+    function stopAudio() { window.speechSynthesis.cancel(); audioPlaying = false; const pi = document.getElementById('playIcon'); if (pi) pi.textContent = '▶'; }
+    function toggleSpeed() { const idx = speeds.indexOf(audioSpeed); audioSpeed = speeds[(idx + 1) % speeds.length]; document.getElementById('speedLabel').textContent = audioSpeed + 'x'; }
+    function animateProgress() { const bar = document.getElementById('audioProgress'); let w = 0; const interval = setInterval(() => { if (!audioPlaying || w >= 100) { clearInterval(interval); return; } w += 2; bar.style.width = w + '%'; }, 200); }
+    function toggleTranscript() { const el = document.getElementById('transcriptToggle'); if (el) el.style.display = el.style.display === 'none' ? 'block' : 'none'; }
+
+    window.addEventListener('load', () => { window.speechSynthesis.getVoices(); });
+    </script>
+</body>
+</html>
